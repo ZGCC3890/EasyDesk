@@ -68,12 +68,13 @@ final class Updates {
             phase("failed", check ? "无法获取 GitHub 正式版，请检查网络后重试。" : "下载或安装包校验失败，请重新检查更新。");
         }
     }
-    private InputStream open(String address) throws IOException {
+    private InputStream open(String address, boolean asset) throws IOException {
         HttpsURLConnection c = (HttpsURLConnection)new URL(address).openConnection();
         c.setConnectTimeout(15000);
         c.setReadTimeout(30000);
         c.setUseCaches(false);
         c.setRequestProperty("User-Agent", "EasyDesk/" + current);
+        c.setRequestProperty("Accept", asset ? "application/octet-stream" : "application/vnd.github+json");
         c.setRequestProperty("Accept-Encoding", "identity");
         if (c.getResponseCode() != 200 || !"https".equals(c.getURL().getProtocol())) {
             c.disconnect();
@@ -91,7 +92,7 @@ final class Updates {
     }
     private void check() throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (InputStream in = open("https://api.github.com/repos/" + REPO + "/releases/latest")) {
+        try (InputStream in = open("https://api.github.com/repos/" + REPO + "/releases/latest", false)) {
             byte[] block = new byte[8192];
             for (int n; (n = in.read(block)) != -1;) {
                 if (out.size()+n > 1024*1024) throw new IOException();
@@ -105,12 +106,12 @@ final class Updates {
         version = tag.substring(1);
         if (!newer(version)) { phase("current",""); return; }
         String name = "EasyDesk-" + version + ".apk";
-        url = "https://github.com/" + REPO + "/releases/download/" + tag + "/" + name;
         JSONArray assets = data.getJSONArray("assets");
         for (int i=0; i<assets.length(); i++) {
             JSONObject item = assets.getJSONObject(i);
-            if (!name.equals(item.getString("name")) || !"uploaded".equals(item.getString("state"))
-                    || !url.equals(item.getString("browser_download_url"))) continue;
+            if (!name.equals(item.getString("name")) || !"uploaded".equals(item.getString("state"))) continue;
+            url = "https://api.github.com/repos/" + REPO + "/releases/assets/" + item.getLong("id");
+            if (!url.equals(item.getString("url"))) throw new IOException();
             size = item.getLong("size");
             expected = item.getString("digest");
             if (size <= 0 || size > 512L*1024*1024 || !expected.matches("sha256:[a-f0-9]{64}")) throw new IOException();
@@ -130,7 +131,7 @@ final class Updates {
         MessageDigest hash = MessageDigest.getInstance("SHA-256");
         long received = 0;
         try {
-            try (InputStream in = open(url); OutputStream out = new FileOutputStream(part)) {
+            try (InputStream in = open(url, true); OutputStream out = new FileOutputStream(part)) {
                 byte[] bytes = new byte[65536];
                 for (int n; (n = in.read(bytes)) != -1;) {
                     received += n;

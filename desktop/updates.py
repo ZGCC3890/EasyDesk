@@ -16,7 +16,7 @@ import zipfile
 
 from storage import APP_DATA
 
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 REPO = "ZGCC3890/EasyDesk"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 WIN = sys.platform == "win32"
@@ -24,8 +24,11 @@ SUFFIX = "-Windows-x64.zip" if WIN else "-Linux-x64.tar.gz"
 LIMIT = 512 * 1024 * 1024
 
 
-def request(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "EasyDesk/" + VERSION, "Cache-Control": "no-cache"})
+def request(url, *, asset=False):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "EasyDesk/" + VERSION, "Cache-Control": "no-cache",
+        "Accept": "application/octet-stream" if asset else "application/vnd.github+json",
+    })
     response = urllib.request.urlopen(req, timeout=30)
     if not response.url.startswith("https://"):
         response.close()
@@ -43,10 +46,12 @@ def latest():
     if tuple(map(int, version.split("."))) <= tuple(map(int, VERSION.split("."))):
         return None
     name = "EasyDesk-" + version + SUFFIX
-    url = f"https://github.com/{REPO}/releases/download/{tag}/{name}"
     asset = next((a for a in data["assets"] if a["name"] == name and a["state"] == "uploaded"), None)
-    if not asset or asset["browser_download_url"] != url or not 0 < asset["size"] <= LIMIT:
+    if not asset or not 0 < asset["size"] <= LIMIT or type(asset.get("id")) is not int:
         raise ValueError("此版本缺少适用的安装包")
+    url = f"https://api.github.com/repos/{REPO}/releases/assets/{asset['id']}"
+    if asset["url"] != url:
+        raise ValueError("更新包来源与项目不符")
     digest = asset.get("digest") or ""
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError("GitHub 未提供安装包校验值")
@@ -62,7 +67,7 @@ def fetch(release, progress):
     digest = hashlib.sha256()
     received = 0
     try:
-        with request(release["url"]) as response, temp.open("wb") as out:
+        with request(release["url"], asset=True) as response, temp.open("wb") as out:
             while chunk := response.read(65536):
                 received += len(chunk)
                 if received > release["size"]:
@@ -88,7 +93,7 @@ def unpack(package, release, directory):
         archive = zipfile.ZipFile(stream) if WIN else tarfile.open(fileobj=stream, mode="r:gz")
         with archive:
             for entry in archive.infolist() if WIN else archive:
-                if entry.is_dir() if WIN else entry.isdir():
+                if (entry.is_dir() if WIN else entry.isdir()):
                     continue
                 if not WIN and not entry.isfile():
                     raise ValueError("安装包中包含非普通文件")
