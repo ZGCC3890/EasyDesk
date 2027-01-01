@@ -117,7 +117,9 @@ def _task(sid, enabled, *, elevated=False):
         _request_change(enabled, sid)
     elif enabled:
         flags = TASK_CREATE if task is None else TASK_UPDATE
-        folder.RegisterTaskDefinition(name, _definition(service, sid), flags, sid, "", TASK_LOGON_INTERACTIVE_TOKEN)
+        # The task already names the interactive user. Empty BSTRs are treated as credentials.
+        folder.RegisterTaskDefinition(name, _definition(service, sid), flags, pythoncom.Empty,
+                                      pythoncom.Empty, TASK_LOGON_INTERACTIVE_TOKEN)
     else:
         folder.DeleteTask(name, 0)
     return enabled
