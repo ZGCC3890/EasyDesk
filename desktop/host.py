@@ -1,0 +1,206 @@
+import json
+import secrets
+import socket
+import ssl
+import threading
+
+from routes import fastest, relay_config, relay_origin
+from websockets.exceptions import ConnectionClosed
+from protocol import Channel, publisher, route
+from devices import WIN, unlocked
+from peers import Peers
+from session import Session
+from storage import APP_DATA as HOME
+from startup import startup
+from updates import Updates, VERSION
+from direct import Path as SessionPath
+
+CONFIG = HOME / "settings.json"
+FLAGS = ("enabled", "unattended", "privacy", "power")
+
+
+def save(config):
+    temp = CONFIG.with_suffix(".tmp")
+    temp.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    temp.replace(CONFIG)
+
+
+def settings():
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not CONFIG.exists():
+        save(
+            dict(
+                code=secrets.token_urlsafe(16),
+                enabled=True,
+                unattended=False,
+                privacy=False,
+                power=False,
+            )
+        )
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    if "folder" in config:
+        del config["folder"]
+        save(config)
+    config["relay"] = relay_config(**config.get("relay", {}))
+    return config
+
+
+def connection(relay):
+    ctx = ssl.create_default_context()
+    if WIN:
+        import certifi
+
+        ctx.load_verify_locations(certifi.where())
+    return fastest(relay_origin(relay) + "/easydesk/ws", ctx)
+
+
+class Host:
+    def __init__(self, *, attended=False):
+        self.attended = attended
+        self.updates = Updates()
+        self.config = settings()
+        if attended:
+            # A manually elevated process must never inherit unattended access.
+            self.config = dict(self.config, unattended=False, privacy=False, power=False)
+        self.peers = Peers(HOME)
+        self.status = "准备连接"
+        self.name = socket.gethostname()
+        self.stop = threading.Event()
+        self.active = None
+        self.approve = threading.Event()
+        self.generation = 0
+        self.changed = threading.Event()
+        self.lock = threading.RLock()
+        self.pending = False
+
+    def local(self, data):
+        with self.lock:
+            op = data.get("op")
+            if self.attended and op not in ("status", "allow", "quit"):
+                raise ValueError("本次会话不允许更改设置或访问设备凭据")
+            if op == "devices":
+                return {"devices": self.peers.read()}
+            if op in ("remember", "forget"):
+                code = data.get("code")
+                if code == self.config["code"]:
+                    raise ValueError("不能添加本机")
+                return {"devices": self.peers.update(code, data.get("name", "") if op == "remember" else None)}
+            if op == "startup":
+                return {"startup": startup(data.get("enabled"))}
+            if op == "update":
+                action = data["action"]
+                if action == "install" and (self.pending or self.status == "控制端已连接"):
+                    raise ValueError("请先结束当前连接再安装更新")
+                result = self.updates.control(action)
+                if action == "install" and result["phase"] == "installing" and WIN:
+                    self.local({"op": "quit"})
+                return result
+            if op == "code":
+                return {"code": self.config["code"]}
+            if op == "route":
+                return {"route": route(self.config["code"])}
+            if op == "allow" and self.pending:
+                self.approve.set()
+            if op == "set":
+                k, v = data["key"], data["value"]
+                if k not in FLAGS or type(v) is not bool:
+                    raise ValueError("无效设置")
+                updated = dict(self.config, **{k: v})
+                save(updated)
+                self.config = updated
+            if op == "setRelay":
+                relay = relay_config(data["prefix"], data["port"])
+                if not relay["prefix"]:
+                    raise ValueError("请填写中继服务器前缀")
+                if self.pending or self.status == "控制端已连接":
+                    raise ValueError("请先结束当前连接再更换中继")
+                updated = dict(self.config, relay=relay)
+                if relay["prefix"] != self.config["relay"]["prefix"]:
+                    updated.pop("stun", None)
+                save(updated)
+                self.config = updated
+            if op in ("disconnect", "set", "setRelay", "quit"):
+                self.generation += 1
+                self.changed.set()
+                if op == "quit":
+                    self.stop.set()
+                if self.active:
+                    threading.Thread(target=self.active.close, daemon=True).start()
+            return dict(
+                name=self.name,
+                platform="Windows" if WIN else "Linux",
+                version=VERSION,
+                relay=self.config["relay"],
+                connected=self.status == "控制端已连接",
+                status=self.status,
+                pending=self.pending,
+                **{k: self.config[k] for k in FLAGS}
+            )
+
+    def run(self):
+        delay = 1
+        while not self.stop.is_set():
+            self.changed.clear()
+            generation = self.generation
+            config = self.config
+            if not config["enabled"] or not config["relay"]["prefix"]:
+                self.status = "已暂停" if not config["enabled"] else "请在设置中填写中继服务器"
+                self.changed.wait(0.5)
+                continue
+            code = config["code"]
+            self.status = "正在连接"
+            try:
+                with connection(config["relay"]) as ws:
+                    self.active = ws
+                    if generation != self.generation:
+                        continue
+                    ws.send("host " + publisher(code).hex())
+                    if ws.recv(timeout=6) != "online":
+                        raise ValueError()
+                    self.status = "在线待机"
+                    delay = 1
+                    event = ws.recv()
+                    if not isinstance(event, str) or event.split(" ", 1)[0] != "joined":
+                        continue
+                    turn = json.loads(event[7:]) if event.startswith("joined ") else None
+                    try:
+                        self.serve(Channel(ws, code), generation, turn)
+                    finally:
+                        if self.attended:
+                            self.stop.set()
+            except ConnectionClosed as e:
+                self.status = "尚未注册或重复登录" if e.rcvd and e.rcvd.code == 4003 else "正在重连"
+            except Exception as e:
+                self.status = "连接异常 · " + type(e).__name__
+                delay = min(15, delay * 2)
+            finally:
+                self.pending = False
+                self.active = None
+            if self.changed.wait(delay):
+                delay = 1
+
+    def serve(self, ch, generation, turn=None):
+        if ch.message(7) != {"t": "hello"}:
+            return
+        cfg = self.config
+        if not cfg["unattended"]:
+            self.status = "等待本机确认"
+            self.approve.clear()
+            self.pending = True
+            ch.send({"t": "pending"})
+            for _ in range(120):
+                if self.approve.wait(0.25):
+                    break
+                if generation != self.generation or ch.ws.state.name != "OPEN":
+                    return
+            else:
+                return
+            self.pending = False
+        if self.stop.is_set() or generation != self.generation:
+            return
+        if not unlocked():
+            ch.send({"t": "error", "message": "设备已锁定或桌面不可用"})
+            return
+        self.status = "控制端已连接"
+        with SessionPath(ch, cfg, turn) as path, Session(path, cfg, self.name, desktop_only=self.attended) as session:
+            session.run(lambda: generation == self.generation)

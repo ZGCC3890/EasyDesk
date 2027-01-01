@@ -1,0 +1,8 @@
+# Append this section to an independent frpc config with the existing FRP connection settings.
+[[proxies]]
+name = "easydesk-stun"
+type = "udp"
+localIP = "127.0.0.1"
+localPort = 3478
+remotePort = 3478
+transport.proxyProtocolVersion = "v2"

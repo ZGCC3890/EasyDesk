@@ -1,0 +1,11 @@
+type OVERLAY
+
+map key 125 F13
+map key 126 F14
+map key 56 F15
+map key 100 F16
+map key 29 F17
+map key 97 F18
+map key 58 F19
+map key 1 F20
+map key 158 F21

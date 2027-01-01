@@ -1,0 +1,22 @@
+# Optional UDP relay. Leave the default compose file unchanged on WSS-only installations.
+services:
+  relay:
+    environment:
+      EASYDESK_TURN_URL: ${EASYDESK_TURN_URL:?Set the public UDP TURN URL}
+    volumes:
+      - ./turnserver.conf:/config/turnserver.conf:ro
+  turn:
+    build:
+      context: .
+      dockerfile: Dockerfile.turn
+    init: true
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes:
+      - ./turnserver.conf:/config/turnserver.conf:ro
+    ports:
+      - "3479:3479/udp"
+      - "49600-49663:49600-49663/udp"

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#f5f7fb" />
+    <title>EasyDesk</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="deck.css" />
+    <link rel="stylesheet" href="workspace.css" />
+    <script src="bootstrap.js" defer></script>
+  </head>
+  <body>
+    <main id="home">
+      <header>
+        <div class="brand"><img src="logo.svg" width="38" height="38" alt="" /><strong>EasyDesk</strong></div>
+        <div class="bar">
+          <h2>远程控制</h2><span class="spacer"></span>
+          <button id="openMap" data-i="keyboard" aria-label="键位映射"><span>键位映射</span></button>
+          <button id="preferences" data-i="settings" aria-label="设置"><span>设置</span></button>
+        </div>
+      </header>
+      <div class="layout">
+        <aside>
+          <div class="row">
+            <h2>我的设备 <small id="deviceCount"></small></h2>
+          </div>
+          <div id="devices" role="group" aria-label="我的设备"></div>
+          <button id="add" data-i="plus">添加设备</button>
+          <footer id="railFooter" hidden>
+            <small id="edition"></small>
+            <button id="quit" data-i="exit" aria-label="退出 EasyDesk" title="退出 EasyDesk"></button>
+          </footer>
+        </aside>
+        <section class="workspace">
+          <div class="hero">
+            <img class="art" src="devices.svg" alt="" />
+            <span id="remoteTitle" class="row" data-i="bookmark" hidden><span id="savedState"></span></span>
+            <div class="row titleLine"><h1 id="heading" hidden></h1>
+              <button data-i="pencil" id="rename" aria-label="重命名设备" title="重命名设备" hidden></button>
+            </div>
+            <div id="actions" class="row" hidden>
+              <button id="desktop" class="primary" data-i="screen">远程桌面</button>
+              <button id="files" data-i="folder">远程文件</button>
+            </div>
+          </div>
+          <form id="pair" class="card">
+            <div class="row pairHead"><span data-i="connect" class="badge"></span><h2>添加设备</h2>
+              <span class="spacer"></span><img width="114" height="75" src="devices.svg" alt="" /></div>
+            <div class="fields">
+              <label>设备名称<input maxlength="40" id="alias" autocomplete="off" required /></label>
+              <label
+                >配对码<input
+                  id="secret"
+                  autocomplete="off"
+                  autocorrect="off"
+                  type="password"
+                  placeholder="22 位"
+                  required
+              /></label>
+            </div>
+            <div class="row">
+              <label class="check"><input id="remember" type="checkbox" />在这台设备上记住</label
+              ><span class="spacer"></span><button type="button" id="cancelAdd">取消</button
+              ><button class="primary">添加</button>
+            </div>
+          </form>
+          <div id="quick" class="card" hidden>
+            <h2 class="row" data-i="tune">连接偏好</h2><div id="quickFields"></div>
+          </div>
+          <div id="host" class="card" hidden>
+            <div class="row hostTitle">
+              <span data-i="computer" class="badge"></span>
+              <div><small>本机设备</small><h2 id="hostname"></h2></div>
+              <span class="spacer"></span><span id="state" role="status"></span>
+              <button id="stop" class="danger" hidden>断开来访连接</button>
+            </div>
+            <div class="row" id="request" hidden>
+              <b>已配对设备请求连接</b><span class="spacer"></span><button id="deny">拒绝</button>
+              <button class="primary" id="accept">允许</button>
+            </div>
+            <div class="row" id="codeLine">
+              <span data-i="key" class="plainIcon">配对码</span>
+              <code id="code">•••• •••• ••••</code>
+              <button id="reveal" data-i="eye" title="显示配对码" aria-label="显示配对码"></button>
+              <button id="copy" data-i="copy" title="复制配对码" aria-label="复制配对码" hidden></button>
+            </div>
+            <div class="switches" id="permissions">
+              <label><span data-i="connect">允许远程连接</span><input type="checkbox" data-pref="enabled" /></label>
+              <label><span data-i="shield">无人值守</span><input type="checkbox" data-pref="unattended" /></label>
+              <label><span data-i="moon">允许隐私黑屏</span><input type="checkbox" data-pref="privacy" /></label>
+              <label><span data-i="power">允许电源操作</span><input type="checkbox" data-pref="power" /></label>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <dialog id="options" aria-labelledby="prefsTitle">
+      <div class="row">
+        <h2 id="prefsTitle" class="row" data-i="settings">设置</h2><span class="spacer"></span>
+        <button id="closePrefs" data-i="close" aria-label="关闭设置"></button>
+      </div>
+      <h3>中继服务器</h3>
+      <form id="relayForm" novalidate>
+        <label>服务器前缀
+          <input id="relayPrefix" placeholder="wss://relay.example.com" maxlength="260" inputmode="url" autocomplete="off" spellcheck="false" autocapitalize="none" />
+        </label>
+        <label>端口
+          <input id="relayPort" value="443" inputmode="numeric" maxlength="5" autocomplete="off" />
+        </label>
+        <button type="submit" class="primary" id="saveRelay">保存</button>
+        <small id="relayHelp">两端请填写相同的地址，路径自动补全。</small>
+        <button type="button" id="copyRoute" hidden>复制登记标识</button>
+        <small id="relayResult" role="status" hidden></small>
+      </form>
+      <h3>远程桌面</h3>
+      <div class="settingList" id="prefFields">
+        <label><span data-i="fit">自适应画面</span><input type="checkbox" id="defaultFit" /></label>
+        <label><span data-i="activity">显示帧率与延迟</span><input type="checkbox" id="showStats" /></label>
+      </div>
+      <h3>常规</h3>
+      <div class="settingList">
+        <label id="launchRow" hidden><span data-i="power">登录后自动启动</span><input id="launchOnLogin" type="checkbox" /></label>
+        <label><span data-i="motion">减少动画</span><input id="reduceMotion" type="checkbox" /></label>
+      </div>
+      <div id="prefsFoot" class="row"><small id="appVersion">EasyDesk</small>
+        <button id="checkUpdates">检查更新</button>
+        <span class="spacer"></span><button id="resetOptions">恢复连接默认值</button>
+      </div>
+      <p id="settingsError" role="alert" hidden></p>
+    </dialog>
+    <dialog id="updatePanel" aria-labelledby="updateTitle">
+      <div class="row updateHead">
+        <img src="logo.svg" alt="" width="46" height="46" />
+        <div><small>EasyDesk · 正式版</small><h2 id="updateTitle">检查更新</h2></div>
+        <span class="spacer"></span>
+        <button id="updateClose" aria-label="关闭更新" data-i="close"></button>
+      </div>
+      <div class="row" id="updateMeta">
+        <span id="updateCurrent"></span><span id="updateNext"></span>
+        <span class="spacer"></span><span id="updateSize"></span>
+      </div>
+      <section id="updateNotes" tabindex="0" aria-label="更新简介" hidden></section>
+      <div id="updateMeter" hidden>
+        <progress id="updateProgress" max="100" aria-label="下载进度"></progress>
+        <div class="row"><small id="updateBytes"></small><span class="spacer"></span><strong id="updatePercent"></strong></div>
+      </div>
+      <p id="updateMessage" role="status"></p>
+      <div id="updateActions" class="row">
+        <button id="updateLater">稍后</button>
+        <button id="updateAction" class="primary">下载更新</button>
+      </div>
+    </dialog>
+    <div id="connecting" hidden>
+      <div class="card">
+        <div class="spinner"><img src="logo.svg" width="40" height="40" alt="" /></div>
+        <h2 id="phase">连接中</h2>
+        <button id="cancelConnect">取消</button>
+      </div>
+    </div>
+    <section id="session" hidden>
+      <div id="stage">
+        <div id="plane">
+          <canvas id="screen"></canvas
+          ><svg id="cursor" viewBox="0 0 20 24" aria-hidden="true">
+            <path
+              d="M2 3.4Q1.7 .8 4 2.4L17 13Q19 15 16.2 15.2L12.1 15.5L14.8 20.4Q15.3 21.4 14.2 22L12.8 22.6Q11.8 23 11.3 21.9L8.5 16.6L4.5 20Q2.8 21.2 2.7 18.9Z"
+              stroke="white"
+              stroke-linejoin="round"
+              stroke-width="1.45"
+              fill="#142840"
+            />
+          </svg>
+        </div>
+      </div>
+      <div id="top" class="row hud">
+        <button data-i="menu" id="toggle" aria-label="菜单"></button><b id="target"></b
+        ><small id="stats"></small
+        ><button id="recoverKeys" hidden>恢复键盘</button
+        ><button id="keyboard" data-i="keyboard" aria-label="键盘" title="键盘"></button
+        ><button id="shortcuts" title="组合键" aria-label="组合键" data-i="chord">组合键</button
+        ><button data-i="close" id="leave" class="danger" aria-label="断开"></button>
+      </div>
+      <div id="tools" hidden class="panel">
+        <div class="row">
+          <h2 class="row" data-i="screen">远程桌面</h2>
+          <span class="spacer"></span><button id="collapse" data-i="close" aria-label="收起"></button>
+        </div>
+        <div class="grid">
+          <button id="audio" data-i="sound">声音</button><button id="rotate" data-i="rotate">旋转</button
+          ><button id="fit" data-i="fit">自适应</button><button id="mouse" data-i="mouse">虚拟鼠标</button
+          ><button id="black" data-i="moon"><span id="blackLabel">隐私黑屏</span></button>
+          <button id="testKeys" data-i="keyboard">键盘测试</button
+          ><button id="mapping" data-i="swap">键位映射</button
+          ><button id="browse" data-i="folder">远程文件</button>
+        </div>
+        <div class="clipOption" id="clipOption" hidden>
+          <span>剪贴板同步</span><small id="clipStatus">文字和图片</small>
+          <button id="sendClip" hidden>发送到电脑</button>
+        </div>
+        <div id="routeChoice" hidden>
+          <h3>连接方式</h3>
+          <div class="segment" role="group" aria-label="本次连接方式">
+            <button data-route="auto">自动</button><button data-route="direct">直连</button>
+            <button data-route="wss">中继</button>
+          </div>
+        </div>
+        <h3>操作方式</h3>
+        <div class="segment" id="modes">
+          <button data-mode="touch">触控模式</button><button data-mode="pointer">指针模式</button>
+          <button id="relativeMouse" data-mode="relative" hidden>相对鼠标</button>
+        </div>
+        <h3>画面质量</h3>
+        <div class="segment" id="quality">
+          <button data-q="detail">画面优先</button><button data-q="motion">帧率优先</button
+          ><button data-q="mono">极速 · 灰度</button>
+        </div>
+        <div class="streamInfo">
+          <small id="routeInfo"></small><small id="videoInfo"></small><small id="hostInfo"></small
+          ><small id="linkInfo"></small><small id="inputInfo" hidden></small>
+        </div>
+        <div class="row" id="energy">
+          <button data-power="reboot">重启设备</button><button data-power="off" class="danger">关机</button>
+        </div>
+      </div>
+      <div id="pad" class="hud row" hidden>
+        <button data-btn="0">左键</button><button id="wheel">滚轮</button><button data-btn="2">右键</button>
+      </div>
+      <div id="keys" class="panel" hidden>
+        <div class="row stripBar">
+          <h2 class="row" data-i="chord">组合键</h2>
+          <span class="spacer"></span><button id="custom" class="primary" data-i="plus">新建组合键</button
+          ><button id="hideKeys" data-i="close" aria-label="收起"></button>
+        </div>
+        <div id="combos"></div>
+        <div class="row liveTools">
+          <input id="ime" placeholder="远程文字" autocomplete="off" /><button id="sendText">发送</button>
+          <button id="holdKeys">保持按下</button><button id="releaseKeys">全部松开</button>
+        </div>
+        <div id="liveDeck" class="deck"></div>
+      </div>
+      <div id="explorer" hidden>
+        <div class="card">
+          <div class="row fileTitle">
+            <h2 class="row" data-i="folder">远程文件</h2>
+            <small id="fileRoute"></small> <span class="spacer"></span
+            ><button id="return" data-i="screen">桌面</button>
+            <button id="fileLeave" class="danger">断开</button>
+          </div>
+          <div class="fileGrid">
+            <section class="filePane" id="localPane"></section>
+            <section class="filePane" id="remotePane"></section>
+          </div>
+          <div class="tasks">
+            <div class="row">
+              <strong class="row" data-i="transfer">传输队列</strong><small id="total"></small> <span class="spacer"></span
+              ><button id="clearJobs">清除已完成</button>
+            </div>
+            <div id="jobs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <dialog id="question" aria-labelledby="questionTitle" aria-describedby="questionText">
+      <form method="dialog">
+        <div id="questionIcon" data-i="screen"></div>
+        <h2 id="questionTitle"></h2>
+        <p id="questionText"></p>
+        <input id="questionField" aria-labelledby="questionTitle" autocomplete="off" hidden />
+        <div class="row">
+          <button type="button" id="dismiss">取消</button
+          ><button class="primary" id="decide" value="yes">确认</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="mapper">
+      <div class="row titleRow">
+        <span data-i="keyboard" class="deckIcon"></span><h2 id="deckTitle">键位映射</h2>
+        <span class="spacer"></span>
+        <div class="segment" id="deckMode">
+          <button id="mapTab">映射</button><button id="testTab">键盘测试</button>
+        </div>
+        <button id="mapClose" data-i="close" aria-label="关闭"></button>
+      </div>
+      <div class="deckBody">
+        <div id="priorityRow" hidden>
+          <span id="priorityState"></span>
+          <button id="prioritySettings">无障碍设置</button>
+          <button id="imeSettings" hidden>启用输入法</button>
+          <button id="layoutSettings" hidden>绑定布局</button>
+          <button id="autoLayout" role="switch" aria-checked="false" hidden>自动切换</button>
+        </div>
+        <div id="deckPrompt" class="row">
+          <span id="raw"></span><span class="spacer"></span><button id="learn">重新学习</button>
+        </div>
+        <div id="editDeck" class="deck"></div>
+        <div id="bindings"></div>
+      </div>
+      <div class="row deckFooter">
+        <div id="selection"></div>
+        <span class="spacer"></span><button id="clearSelection">清空</button
+        ><button class="primary" id="bind">保存映射</button>
+      </div>
+    </dialog>
+    <div id="toast" hidden role="status"></div>
+  </body>
+</html>

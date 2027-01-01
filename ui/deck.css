@@ -1,0 +1,375 @@
+#mapper,
+#keys {
+  width: min(1120px, 96vw);
+  padding: 0;
+  max-height: 94dvh;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 18px 70px #12295333;
+}
+#mapper[open] {
+  display: flex;
+  flex-direction: column;
+}
+#keys {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 10px;
+  padding: 15px 18px;
+  overflow: auto;
+  max-height: calc(100% - 76px);
+  animation: none;
+}
+.titleRow,
+.deckFooter {
+  flex: none;
+  padding: 13px 20px;
+  gap: 12px;
+}
+.titleRow {
+  border-bottom: 1px solid var(--line);
+}
+.titleRow .segment button {
+  min-height: 33px;
+  padding: 0 16px;
+}
+.deckBody {
+  padding: 0 20px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.deckFooter {
+  border-top: 1px solid var(--line);
+  background: #fbfcff;
+}
+#deckPrompt {
+  margin: 12px 0 11px;
+  min-height: 26px;
+  font-size: 14px;
+  color: #465e82;
+  overflow-wrap: anywhere;
+}
+#deckPrompt:has(#raw:empty):has(#learn[hidden]) {
+  display: none;
+}
+#priorityState {
+  flex: 1 1 185px;
+}
+#priorityRow {
+  flex-wrap: wrap;
+}
+#learn,
+#priorityRow button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: var(--accent);
+  background: white;
+}
+#autoLayout[aria-checked="true"] {
+  background: var(--accent);
+  color: white;
+}
+#autoLayout::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+#autoLayout[aria-checked="true"]::before {
+  opacity: 1;
+}
+#priorityRow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--tint);
+  color: var(--deep);
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.deck {
+  --unit: clamp(38px, 4.35vw, 54px);
+  --gap: 5px;
+}
+.deckBody:has(#raw:empty):has(#learn[hidden]) .bankTabs { padding-top:12px; }
+.bankTabs {
+  display: flex;
+  gap: 8px;
+  padding: 0 0 10px;
+  overflow: auto;
+}
+.bankTabs button {
+  padding: 0 12px;
+  min-height: 32px;
+  font-size: 13px;
+  background: #fff;
+  border: 1px solid #dfe7f4;
+  border-radius: 9px;
+  color: #526887;
+}
+.bankTabs button.selected {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: #b9d4ff;
+  font-weight: 650;
+}
+.bankTabs button.lit:after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 8px;
+  background: var(--accent);
+}
+.keyStrip {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  background: #eef2f8;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  scrollbar-width: thin;
+}
+.bank {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  flex: none;
+}
+.bank0 {
+  flex: 15 0 600px;
+}
+.bank1 {
+  flex: 3 0 120px;
+}
+.bank2 {
+  width: min(100%, 300px);
+  margin: auto;
+}
+.bank3 {
+  width: min(100%, 540px);
+  margin: auto;
+}
+.keyLine {
+  display: flex;
+  gap: var(--gap);
+  height: var(--unit);
+}
+.bank0 .keyLine:first-child,
+.bank1 .keyLine:first-child {
+  margin-bottom: 4px;
+  height: calc(var(--unit) * 0.8);
+}
+.keySlot {
+  position: relative;
+  min-width: 0;
+}
+.keycap {
+  position: absolute;
+  inset: 0;
+  background: white;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  font:
+    600 clamp(11px, 1.25vw, 15px)/1.05 'Segoe UI',
+    sans-serif;
+  border-radius: 8px;
+  border: 1px solid #d1d9e7;
+  box-shadow: none;
+  color: var(--ink);
+  padding: 0;
+  transition:
+    background 0.075s,
+    color 0.075s,
+    border-color 0.075s;
+  touch-action: pan-x;
+}
+.keycap.modifier { background:#f2f5fb; color:#415476; }
+.deckIcon { display:grid; place-items:center; }
+.deckIcon svg { width:22px; height:22px; }
+.keycap.double {
+  height: calc(200% + var(--gap));
+  z-index: 1;
+}
+.keycap:hover {
+  background: #f6faff;
+  border-color: #88affb;
+}
+.keycap.seen {
+  background: #cce2ff;
+  border-color: #93bdff;
+  color: #154daf;
+}
+.keycap.pressed,
+.keycap:active {
+  background: var(--accent);
+  color: white;
+  border-color: #1856cc;
+  transform: none;
+}
+.bank1 .keycap,
+.bank0 .keyLine:first-child .keycap {
+  font-size: clamp(10px, 1.05vw, 13px);
+}
+.testing .keycap {
+  pointer-events: none;
+}
+#selection,
+#bindings,
+#combos {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+#selection {
+  overflow: auto;
+  flex-wrap: nowrap;
+}
+kbd {
+  background: #e3edff;
+  padding: 6px 10px;
+  border-radius: 7px;
+  color: var(--deep);
+  font:
+    600 14px 'Segoe UI',
+    sans-serif;
+  white-space: nowrap;
+}
+#combos,
+#bindings:not(:empty) {
+  margin: 12px 0 0;
+}
+.binding {
+  display: flex;
+  align-items: center;
+  color: var(--deep);
+  font-weight: 600;
+  background: #edf4ff;
+  border-radius: 10px;
+  border: 1px solid #dce9ff;
+}
+.binding span {
+  padding: 0 8px 0 12px;
+}
+.binding button {
+  background: none;
+  min-height: 38px;
+  touch-action: manipulation;
+}
+.binding button:last-child {
+  min-width: 32px;
+  padding: 0 6px !important;
+  color: #59729b;
+}
+.binding button:hover {
+  background: #d6e7ff;
+}
+.binding svg {
+  width: 15px;
+  height: 15px;
+}
+.liveTools {
+  margin: 12px 0;
+  gap: 6px;
+}
+.liveTools input {
+  flex: 1;
+}
+.liveTools button,
+.stripBar button {
+  min-height: 36px;
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .deckBody {
+    padding: 0 10px 12px;
+  }
+  .titleRow,
+  .deckFooter {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .deckFooter button {
+    padding: 0 11px;
+  }
+  .titleRow .segment button {
+    padding: 0 9px;
+  }
+  .titleRow h2 {
+    font-size: 15px;
+  }
+  .deckIcon { display:none; }
+  .bankTabs {
+    gap: 5px;
+  }
+  .bankTabs button {
+    padding: 0 9px;
+    font-size: 12px;
+  }
+  #deckPrompt,
+  #priorityRow {
+    font-size: 12px;
+  }
+  #keys {
+    padding: 12px;
+    width: 100%;
+    bottom: 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .keyStrip {
+    padding: 7px;
+  }
+  .liveTools {
+    flex-wrap: wrap;
+  }
+  .liveTools #ime {
+    min-width: 130px;
+  }
+}
+@media (max-height: 540px) {
+  .deck {
+    --unit: 32px;
+    --gap: 4px;
+  }
+  .deckBody {
+    padding-bottom: 8px;
+  }
+  .deckFooter,
+  .titleRow {
+    padding: 5px 13px;
+  }
+  #priorityRow,
+  #deckPrompt {
+    margin: 6px 0;
+  }
+  #priorityRow {
+    padding: 4px 8px;
+  }
+  .deckFooter button {
+    min-height: 34px;
+  }
+  .keyStrip {
+    padding: 6px;
+  }
+}
+
+body:has(#mapper[open]) #keys {
+  visibility: hidden;
+}

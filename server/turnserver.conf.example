@@ -1,0 +1,26 @@
+# Populate external-ip and append a fresh static-auth-secret in the private copy.
+realm=relay.example.com
+listening-port=3479
+min-port=49600
+max-port=49663
+use-auth-secret
+no-cli
+no-tcp
+no-tls
+no-dtls
+no-tcp-relay
+no-multicast-peers
+no-software-attribute
+no-stun
+user-quota=8
+total-quota=48
+stale-nonce=600
+denied-peer-ip=0.0.0.0-0.255.255.255
+denied-peer-ip=10.0.0.0-10.255.255.255
+denied-peer-ip=100.64.0.0-100.127.255.255
+denied-peer-ip=127.0.0.0-127.255.255.255
+denied-peer-ip=169.254.0.0-169.254.255.255
+denied-peer-ip=172.16.0.0-172.31.255.255
+denied-peer-ip=192.168.0.0-192.168.255.255
+denied-peer-ip=fc00::-fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff

@@ -1,0 +1,17 @@
+[Unit]
+Description=EasyDesk remote desktop
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/opt/EasyDesk
+Environment=GI_TYPELIB_PATH=%h/.local/opt/EasyDesk/lib/girepository-1.0
+Environment=PYTHONPATH=%h/.local/opt/EasyDesk/lib
+ExecStart=/usr/bin/python3 desktop/main.py --background
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

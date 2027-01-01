@@ -1,0 +1,10 @@
+{$EASYDESK_DOMAIN} {
+    handle /easydesk/ws {
+        reverse_proxy relay:{$EASYDESK_PORT} {
+            header_up X-Real-IP {remote_host}
+        }
+    }
+    handle {
+        respond 404
+    }
+}

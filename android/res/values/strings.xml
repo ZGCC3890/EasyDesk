@@ -1,0 +1,6 @@
+<resources>
+    <string name="key_service_label">EasyDesk 外接键盘优先</string>
+    <string name="key_service_description">只在 EasyDesk 的键位映射或远程桌面获得焦点时，请求优先处理实体键。映射页只显示当前键，远控时发送给已配对的电脑。离开窗口或编辑本地文字时停止过滤。启用自动布局后，临时切换到 EasyDesk 输入法，离开时恢复原输入法。不读取其他应用窗口内容，不保存输入记录。</string>
+    <bool name="extended_layouts">false</bool>
+    <string name="layout_ime">EasyDesk</string>
+</resources>

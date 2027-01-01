@@ -1,0 +1,27 @@
+services:
+  relay:
+    build: .
+    environment:
+      EASYDESK_PORT: "${EASYDESK_PORT:-8765}"
+    restart: unless-stopped
+    init: true
+    mem_limit: 224m
+    read_only: true
+    user: "65534:65534"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - type: bind
+        source: ./registry.json
+        target: /config/registry.json
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${EASYDESK_PORT:-8765}:${EASYDESK_PORT:-8765}/tcp"
+      - "127.0.0.1:${EASYDESK_STUN_PORT:-3478}:3478/udp"
+    healthcheck:
+      test: ["CMD", "python", "-B", "stun.py"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

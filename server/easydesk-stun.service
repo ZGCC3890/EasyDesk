@@ -1,0 +1,14 @@
+[Unit]
+Description=EasyDesk UDP address discovery via FRP
+After=network-online.target
+
+[Service]
+Type=simple
+UMask=0077
+NoNewPrivileges=true
+ExecStart=frpc -c %h/.config/EasyDesk/frpc-stun.toml
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,13 @@
+websockets==15.0.1
+aiortc==1.15.0
+mss>=10.1,<11
+pillow>=10
+cryptography>=41
+python-xlib==0.33; sys_platform == 'linux'
+soundcard>=0.4.3; sys_platform == 'win32'
+numpy==1.26.4
+av==17.1.0
+dxcam==0.3.0; sys_platform == 'win32'
+certifi; sys_platform == 'win32'
+pystray==0.19.5; sys_platform == 'win32'
+pywin32>=306; sys_platform == 'win32'
