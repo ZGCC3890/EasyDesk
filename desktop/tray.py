@@ -11,7 +11,7 @@ def run(host, launch):
         host.local({"op": "quit"})
 
     def watch():
-        if host.pending and not watch.opened:
+        if host.pending and not host.elevated and not watch.opened:
             launch()
         watch.opened = host.pending
 
@@ -21,7 +21,8 @@ def run(host, launch):
         from PIL import Image
 
         asset = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)) / "EasyDesk.ico"
-        icon = pystray.Icon("EasyDesk", Image.open(asset), "EasyDesk", pystray.Menu(
+        name = "EasyDesk · 管理员" if host.elevated else "EasyDesk"
+        icon = pystray.Icon("EasyDesk", Image.open(asset), name, pystray.Menu(
             pystray.MenuItem("打开 EasyDesk", launch, default=True),
             pystray.MenuItem(lambda _: host.status, None, enabled=False),
             pystray.Menu.SEPARATOR,
@@ -32,7 +33,7 @@ def run(host, launch):
             item.visible = True
             while not host.stop.wait(0.7):
                 watch()
-                title = "EasyDesk · " + host.status
+                title = name + " · " + host.status
                 if title != item.title:
                     item.title = title
                     item.update_menu()

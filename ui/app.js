@@ -125,14 +125,19 @@ async function refresh(op = 'status', params) {
   try {
     state = await local(op, params);
     show('host');
+    txt('hostRole', state.elevated ? '本机设备 · 管理员' : '本机设备');
     txt('hostname', state.name);
     txt('edition', state.platform + '  ·  ' + state.version);
     txt('appVersion', 'EasyDesk ' + state.version);
     $('state').classList.toggle('online', state.status === '在线待机' || state.connected);
     show('stop', !!state.connected);
     txt('state', state.status);
-    show('request', !!state.pending);
-    all('[data-pref]').forEach((x) => { if (!x.disabled) x.checked = state[x.dataset.pref]; });
+    show('request', !!state.pending && !state.elevated);
+    show('adminNotice', !!state.elevated);
+    all('[data-pref]').forEach((x) => {
+      x.closest('label').hidden = !!state.elevated && x.dataset.pref !== 'enabled';
+      if (!x.disabled) x.checked = state[x.dataset.pref];
+    });
   } catch (e) {
     txt('state', e.message);
     if (op !== 'status') toast(e.message);

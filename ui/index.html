@@ -76,7 +76,7 @@
           <div id="host" class="card" hidden>
             <div class="row hostTitle">
               <span data-i="computer" class="badge"></span>
-              <div><small>本机设备</small><h2 id="hostname"></h2></div>
+              <div><small id="hostRole">本机设备</small><h2 id="hostname"></h2></div>
               <span class="spacer"></span><span id="state" role="status"></span>
               <button id="stop" class="danger" hidden>断开来访连接</button>
             </div>
@@ -95,6 +95,7 @@
               <label><span data-i="shield">无人值守</span><input type="checkbox" data-pref="unattended" /></label>
               <label><span data-i="moon">允许隐私黑屏</span><input type="checkbox" data-pref="privacy" /></label>
               <label><span data-i="power">允许电源操作</span><input type="checkbox" data-pref="power" /></label>
+              <small id="adminNotice" hidden>仅开放远程桌面，每次连接需本机确认。</small>
             </div>
           </div>
         </section>

@@ -99,6 +99,7 @@ h1 { font-size:clamp(31px,3.25vw,48px); line-height:1.24; font-weight:650; lette
 .switches label, .settingList > label { cursor:pointer; min-height:54px; }
 .switches label:nth-child(n+3) { border-top:1px solid var(--rule); }
 #permissions { margin-bottom:-9px; }
+#adminNotice { align-self:center; color:var(--muted); line-height:1.6; }
 #quick > h2 { font-size:18px; margin-bottom:10px; }
 #quick > h2 svg { color:var(--accent); width:21px; height:21px; }
 .choiceRow { padding:11px 0; }

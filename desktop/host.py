@@ -55,13 +55,10 @@ def connection(relay):
 
 
 class Host:
-    def __init__(self, *, attended=False):
-        self.attended = attended
+    def __init__(self, *, elevated=False):
+        self.elevated = elevated
         self.updates = Updates()
         self.config = settings()
-        if attended:
-            # A manually elevated process must never inherit unattended access.
-            self.config = dict(self.config, unattended=False, privacy=False, power=False)
         self.peers = Peers(HOME)
         self.status = "准备连接"
         self.name = socket.gethostname()
@@ -76,8 +73,10 @@ class Host:
     def local(self, data):
         with self.lock:
             op = data.get("op")
-            if self.attended and op not in ("status", "allow", "quit"):
-                raise ValueError("本次会话不允许更改设置或访问设备凭据")
+            if op == "quit" and data.get("onlyIfIdle"):
+                if (self.pending or self.status == "控制端已连接"
+                        or self.updates.control("status")["phase"] in ("downloading", "installing")):
+                    return {"busy": True}
             if op == "devices":
                 return {"devices": self.peers.read()}
             if op in ("remember", "forget"):
@@ -91,6 +90,14 @@ class Host:
                 action = data["action"]
                 if action == "install" and (self.pending or self.status == "控制端已连接"):
                     raise ValueError("请先结束当前连接再安装更新")
+                if self.elevated and action == "install":
+                    from windows_ui import confirm
+
+                    update = self.updates.control("status")
+                    if update["phase"] != "ready":
+                        return update
+                    if not unlocked() or not confirm("安装更新", "允许 EasyDesk 以管理员权限安装已下载的更新并重启吗？"):
+                        raise ValueError("已取消安装更新")
                 result = self.updates.control(action)
                 if action == "install" and result["phase"] == "installing" and WIN:
                     self.local({"op": "quit"})
@@ -99,12 +106,14 @@ class Host:
                 return {"code": self.config["code"]}
             if op == "route":
                 return {"route": route(self.config["code"])}
-            if op == "allow" and self.pending:
+            if op == "allow" and self.pending and not self.elevated:
                 self.approve.set()
             if op == "set":
                 k, v = data["key"], data["value"]
                 if k not in FLAGS or type(v) is not bool:
                     raise ValueError("无效设置")
+                if self.elevated and k != "enabled":
+                    raise ValueError("管理员运行时仅允许本机确认的远程桌面连接")
                 updated = dict(self.config, **{k: v})
                 save(updated)
                 self.config = updated
@@ -130,11 +139,12 @@ class Host:
                 name=self.name,
                 platform="Windows" if WIN else "Linux",
                 version=VERSION,
+                elevated=self.elevated,
                 relay=self.config["relay"],
                 connected=self.status == "控制端已连接",
                 status=self.status,
                 pending=self.pending,
-                **{k: self.config[k] for k in FLAGS}
+                **{k: self.config[k] if k == "enabled" or not self.elevated else False for k in FLAGS}
             )
 
     def run(self):
@@ -163,11 +173,7 @@ class Host:
                     if not isinstance(event, str) or event.split(" ", 1)[0] != "joined":
                         continue
                     turn = json.loads(event[7:]) if event.startswith("joined ") else None
-                    try:
-                        self.serve(Channel(ws, code), generation, turn)
-                    finally:
-                        if self.attended:
-                            self.stop.set()
+                    self.serve(Channel(ws, code), generation, turn)
             except ConnectionClosed as e:
                 self.status = "尚未注册或重复登录" if e.rcvd and e.rcvd.code == 4003 else "正在重连"
             except Exception as e:
@@ -176,31 +182,46 @@ class Host:
             finally:
                 self.pending = False
                 self.active = None
+                if self.status in ("控制端已连接", "等待本机确认"):
+                    self.status = "正在重连"
             if self.changed.wait(delay):
                 delay = 1
 
     def serve(self, ch, generation, turn=None):
         if ch.message(7) != {"t": "hello"}:
             return
-        cfg = self.config
-        if not cfg["unattended"]:
-            self.status = "等待本机确认"
+        with self.lock:
+            if self.stop.is_set() or generation != self.generation:
+                return
+            cfg = self.config
+            self.pending = self.elevated or not cfg["unattended"]
+            self.status = "等待本机确认" if self.pending else "控制端已连接"
             self.approve.clear()
-            self.pending = True
+        if self.pending:
             ch.send({"t": "pending"})
-            for _ in range(120):
-                if self.approve.wait(0.25):
-                    break
-                if generation != self.generation or ch.ws.state.name != "OPEN":
+            if self.elevated:
+                from windows_ui import confirm
+
+                message = "已配对设备请求控制此电脑，包括管理员窗口。是否允许本次远程桌面连接？"
+                if not unlocked() or not confirm("连接请求", message):
+                    return
+                if ch.ws.state.name != "OPEN":
                     return
             else:
-                return
-            self.pending = False
+                for _ in range(120):
+                    if self.approve.wait(0.25):
+                        break
+                    if generation != self.generation or ch.ws.state.name != "OPEN":
+                        return
+                else:
+                    return
         if self.stop.is_set() or generation != self.generation:
             return
         if not unlocked():
             ch.send({"t": "error", "message": "设备已锁定或桌面不可用"})
             return
-        self.status = "控制端已连接"
-        with SessionPath(ch, cfg, turn) as path, Session(path, cfg, self.name, desktop_only=self.attended) as session:
+        with self.lock:
+            self.status = "控制端已连接"
+            self.pending = False
+        with SessionPath(ch, cfg, turn) as path, Session(path, cfg, self.name, desktop_only=self.elevated) as session:
             session.run(lambda: generation == self.generation)
