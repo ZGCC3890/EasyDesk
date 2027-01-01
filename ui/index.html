@@ -95,7 +95,7 @@
               <label><span data-i="shield">无人值守</span><input type="checkbox" data-pref="unattended" /></label>
               <label><span data-i="moon">允许隐私黑屏</span><input type="checkbox" data-pref="privacy" /></label>
               <label><span data-i="power">允许电源操作</span><input type="checkbox" data-pref="power" /></label>
-              <small id="adminNotice" hidden>仅开放远程桌面，每次连接需本机确认。</small>
+              <small id="adminNotice" hidden></small>
             </div>
           </div>
         </section>
@@ -116,7 +116,10 @@
         </label>
         <button type="submit" class="primary" id="saveRelay">保存</button>
         <small id="relayHelp">两端请填写相同的地址，路径自动补全。</small>
-        <button type="button" id="copyRoute" hidden>复制登记标识</button>
+        <div class="row" id="relayActions">
+          <button type="button" id="testRelay">测试连接</button>
+          <button type="button" id="copyRoute" hidden>复制登记标识</button>
+        </div>
         <small id="relayResult" role="status" hidden></small>
       </form>
       <h3>远程桌面</h3>
@@ -161,6 +164,7 @@
       <div class="card">
         <div class="spinner"><img src="logo.svg" width="40" height="40" alt="" /></div>
         <h2 id="phase">连接中</h2>
+        <p id="deviceCheck" hidden></p>
         <button id="cancelConnect">取消</button>
       </div>
     </div>

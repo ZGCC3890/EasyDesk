@@ -81,6 +81,30 @@
     show('relayResult', !!text);
   }
   show('copyRoute', !!token);
+  let cancelTest;
+  function stopTest() {
+    cancelTest?.();
+    cancelTest = null;
+    $('testRelay').disabled = false;
+  }
+  panel.addEventListener('close', stopTest);
+  $('relayForm').addEventListener('input', () => { stopTest(); relayMessage(''); });
+  on('testRelay', () => {
+    try {
+      const relay = parseRelay($('relayPrefix').value, $('relayPort').value.trim());
+      const current = currentRelay();
+      if (relay.prefix !== current.prefix || relay.port !== current.port) {
+        return relayMessage('请先保存服务器设置再测试。', true);
+      }
+      $('testRelay').disabled = true;
+      relayMessage('正在测试中继连接…');
+      cancelTest = dialRelay(relay, ws => {
+        ws.close();
+        stopTest();
+        relayMessage('中继连接成功');
+      }, reason => { stopTest(); relayMessage(reason, true); }, () => relayMessage('正在重试中继连接…'));
+    } catch (e) { stopTest(); relayMessage(e.message, true); }
+  });
   on('copyRoute', async () => {
     try {
       const { route } = await local('route');
@@ -90,6 +114,7 @@
   });
   $('relayForm').onsubmit = async (event) => {
     event.preventDefault();
+    stopTest();
     $('saveRelay').disabled = true;
     try {
       const relay = parseRelay($('relayPrefix').value, $('relayPort').value.trim());
@@ -102,7 +127,8 @@
       else if (!android.setRelay(relay.prefix, relay.port)) throw Error('无法保存中继服务器设置');
       // A fresh document picks up the new connect-src restriction.
       sessionStorage.setItem('relaySaved', '1');
-      location.reload();
+      if (!token && typeof android.reloadRelay === 'function') android.reloadRelay();
+      else location.reload();
     } catch (e) { relayMessage(e.message, true); }
     finally { $('saveRelay').disabled = false; }
   };

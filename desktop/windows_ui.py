@@ -2,11 +2,13 @@
 import ctypes
 import os
 import subprocess
+import time
 
 import pythoncom
 from win32com.client import Dispatch, VARIANT
 from win32com.shell import shell, shellcon
 import win32con
+import win32gui
 import win32ts
 
 
@@ -44,3 +46,39 @@ def confirm(title, message):
         win32con.MB_YESNO | win32con.MB_DEFBUTTON2 | win32con.MB_ICONWARNING, 30, True,
     )
     return answer == win32con.IDYES
+
+
+def choose_access(label, active):
+    """The trust decision is made on the host, outside the web dashboard."""
+    c = win32con
+    style = c.WS_POPUP | c.WS_CAPTION | c.WS_SYSMENU | c.DS_MODALFRAME | c.DS_CENTER | c.DS_SETFONT
+    text = c.WS_VISIBLE | c.WS_CHILD
+    button = text | c.WS_TABSTOP
+    dialog = [
+        ["EasyDesk · 管理员桌面", (0, 0, 309, 132), style, c.WS_EX_TOPMOST, (10, "Microsoft YaHei UI")],
+        ["Static", "请核对控制端的设备校验码     " + label, -1, (12, 10, 285, 18), text],
+        ["Static", "信任后，这台设备可在电脑解锁时连接并控制管理员窗口，无需再次确认。关闭「无人值守」即可撤销授权。", -1,
+         (12, 33, 285, 41), text],
+        ["Static", "校验码不一致或并非本人操作时，请拒绝。", -1, (12, 77, 285, 16), text],
+        ["Button", "拒绝", c.IDCANCEL, (12, 99, 60, 22), button | c.BS_DEFPUSHBUTTON],
+        ["Button", "仅允许本次", c.IDOK, (80, 99, 84, 22), button],
+        ["Button", "信任此设备并连接", c.IDYES, (172, 99, 125, 22), button],
+    ]
+    deadline = time.monotonic() + 30
+
+    def handle(hwnd, msg, wparam, lparam):
+        if msg == c.WM_INITDIALOG:
+            if not ctypes.windll.user32.SetTimer(ctypes.c_void_p(hwnd), 1, 300, None):
+                win32gui.EndDialog(hwnd, c.IDCANCEL)
+            return True
+        if msg == c.WM_COMMAND:
+            result = wparam & 0xffff
+        elif msg == c.WM_CLOSE or (msg == c.WM_TIMER and (time.monotonic() >= deadline or not active())):
+            result = c.IDCANCEL
+        else:
+            return False
+        win32gui.EndDialog(hwnd, result)
+        return True
+
+    answer = win32gui.DialogBoxIndirect(0, dialog, 0, handle)
+    return {c.IDYES: "trust", c.IDOK: "once"}.get(answer, "deny")

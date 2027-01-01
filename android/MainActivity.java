@@ -102,6 +102,7 @@ public final class MainActivity extends Activity {
                             path.endsWith(".js")?"text/javascript":"text/html";
                         try {
                             Map<String,String> headers=new HashMap<>();
+                            headers.put("Cache-Control", "no-store");
                             String origin = relay.getString("origin", "");
                             headers.put("Content-Security-Policy","default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' " + origin + "; img-src 'self' blob:; frame-src 'none'; object-src 'none'");
                             return new WebResourceResponse(mime,"UTF-8",200,"OK",headers,getAssets().open(path));
@@ -205,6 +206,9 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public String update(String action) { return updates.action(action); }
         @JavascriptInterface public String relayOrigin() {
             return relay.getString("origin", "");
+        }
+        @JavascriptInterface public void reloadRelay() {
+            view.post(() -> view.loadUrl(ORIGIN + "index.html"));
         }
         @JavascriptInterface public boolean setRelay(String prefix, int port) {
             if (prefix == null || port < 1 || port > 65535 || !prefix.startsWith("wss://")) return false;

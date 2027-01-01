@@ -59,6 +59,11 @@ class Host:
         self.elevated = elevated
         self.updates = Updates()
         self.config = settings()
+        self.access = None
+        if elevated:
+            from admin_access import DesktopAccess
+
+            self.access = DesktopAccess(self.config["code"])
         self.peers = Peers(HOME)
         self.status = "准备连接"
         self.name = socket.gethostname()
@@ -112,11 +117,21 @@ class Host:
                 k, v = data["key"], data["value"]
                 if k not in FLAGS or type(v) is not bool:
                     raise ValueError("无效设置")
-                if self.elevated and k != "enabled":
-                    raise ValueError("管理员运行时仅允许本机确认的远程桌面连接")
-                updated = dict(self.config, **{k: v})
-                save(updated)
-                self.config = updated
+                if self.elevated and k == "unattended":
+                    if v:
+                        if self.pending or self.status == "控制端已连接" or not unlocked():
+                            raise ValueError("请在本机解锁并结束来访连接后绑定设备")
+                        if not self.config["enabled"] or not self.config["relay"]["prefix"]:
+                            raise ValueError("请先设置中继服务器并允许远程连接")
+                        self.access.prepare()
+                    else:
+                        self.access.revoke()
+                else:
+                    if self.elevated and k != "enabled":
+                        raise ValueError("管理员模式仅开放远程桌面")
+                    updated = dict(self.config, **{k: v})
+                    save(updated)
+                    self.config = updated
             if op == "setRelay":
                 relay = relay_config(data["prefix"], data["port"])
                 if not relay["prefix"]:
@@ -135,6 +150,11 @@ class Host:
                     self.stop.set()
                 if self.active:
                     threading.Thread(target=self.active.close, daemon=True).start()
+            flags = {k: self.config[k] for k in FLAGS}
+            if self.elevated:
+                flags.update(privacy=False, power=False, adminDevice=self.access.label,
+                             enrolling=self.access.enrolling)
+                flags["unattended"] = bool(flags["adminDevice"] or flags["enrolling"])
             return dict(
                 name=self.name,
                 platform="Windows" if WIN else "Linux",
@@ -144,7 +164,7 @@ class Host:
                 connected=self.status == "控制端已连接",
                 status=self.status,
                 pending=self.pending,
-                **{k: self.config[k] if k == "enabled" or not self.elevated else False for k in FLAGS}
+                **flags,
             )
 
     def run(self):
@@ -187,6 +207,42 @@ class Host:
             if self.changed.wait(delay):
                 delay = 1
 
+    def approve_desktop(self, ch, generation):
+        from admin_access import fingerprint, verified_device
+        from windows_ui import choose_access, confirm
+
+        if not unlocked():
+            return False
+        ch.send({"t": "pending", "verifyDevice": True})
+        try:
+            device = verified_device(ch.message(5), ch.binding)
+        except TimeoutError:
+            # Older controllers only know the per-connection confirmation.
+            device = None
+        if generation != self.generation or ch.ws.state.name != "OPEN" or not unlocked():
+            return False
+        if device and device == self.access.public:
+            return True
+        if device and not self.access.public:
+            def active():
+                return (generation == self.generation and ch.ws.state.name == "OPEN"
+                        and not self.stop.is_set() and unlocked())
+
+            decision = choose_access(fingerprint(device), active)
+            if decision != "trust":
+                return decision == "once" and active()
+            with self.lock:
+                if not active():
+                    return False
+                try:
+                    self.access.enroll(device)
+                except OSError:
+                    ch.send({"t": "error", "message": "Windows 未能保存设备授权，请在本机检查权限"})
+                    return False
+            return True
+        message = "已配对设备请求控制此电脑，包括管理员窗口。是否仅允许本次远程桌面连接？"
+        return confirm("连接请求", message)
+
     def serve(self, ch, generation, turn=None):
         if ch.message(7) != {"t": "hello"}:
             return
@@ -198,16 +254,13 @@ class Host:
             self.status = "等待本机确认" if self.pending else "控制端已连接"
             self.approve.clear()
         if self.pending:
-            ch.send({"t": "pending"})
             if self.elevated:
-                from windows_ui import confirm
-
-                message = "已配对设备请求控制此电脑，包括管理员窗口。是否允许本次远程桌面连接？"
-                if not unlocked() or not confirm("连接请求", message):
+                if not self.approve_desktop(ch, generation):
                     return
                 if ch.ws.state.name != "OPEN":
                     return
             else:
+                ch.send({"t": "pending"})
                 for _ in range(120):
                     if self.approve.wait(0.25):
                         break
@@ -221,6 +274,8 @@ class Host:
             ch.send({"t": "error", "message": "设备已锁定或桌面不可用"})
             return
         with self.lock:
+            if self.stop.is_set() or generation != self.generation:
+                return
             self.status = "控制端已连接"
             self.pending = False
         with SessionPath(ch, cfg, turn) as path, Session(path, cfg, self.name, desktop_only=self.elevated) as session:

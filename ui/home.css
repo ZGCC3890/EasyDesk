@@ -99,7 +99,7 @@ h1 { font-size:clamp(31px,3.25vw,48px); line-height:1.24; font-weight:650; lette
 .switches label, .settingList > label { cursor:pointer; min-height:54px; }
 .switches label:nth-child(n+3) { border-top:1px solid var(--rule); }
 #permissions { margin-bottom:-9px; }
-#adminNotice { align-self:center; color:var(--muted); line-height:1.6; }
+#adminNotice { grid-column:1/-1; border-top:1px solid var(--rule); padding:10px 0; color:var(--muted); line-height:1.6; }
 #quick > h2 { font-size:18px; margin-bottom:10px; }
 #quick > h2 svg { color:var(--accent); width:21px; height:21px; }
 .choiceRow { padding:11px 0; }
@@ -119,7 +119,8 @@ h1 { font-size:clamp(31px,3.25vw,48px); line-height:1.24; font-weight:650; lette
 #relayForm input { display:block; margin-top:5px; padding:9px; height:40px; font-size:14px; }
 #saveRelay { min-height:40px; padding-inline:14px; }
 #relayHelp { grid-column:1/-1; line-height:1.5; }
-#copyRoute { grid-column:1/-1; justify-self:start; padding:0; min-height:28px; color:var(--accent); background:none; }
+#relayActions { grid-column:1/-1; gap:20px; }
+#relayActions button { padding:0; min-height:28px; color:var(--accent); background:none; }
 #relayResult { grid-column:1/-1; overflow-wrap:anywhere; color:var(--deep); }
 #relayResult.error { color:var(--danger); }
 @media(max-width:440px) {

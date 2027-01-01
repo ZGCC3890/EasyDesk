@@ -134,8 +134,14 @@ async function refresh(op = 'status', params) {
     txt('state', state.status);
     show('request', !!state.pending && !state.elevated);
     show('adminNotice', !!state.elevated);
+    if (state.elevated) {
+      txt('adminNotice', state.adminDevice
+        ? '已信任设备 ' + state.adminDevice + '，可直接控制管理员桌面。关闭无人值守即可撤销。'
+        : state.enrolling ? '请用要信任的设备连接，核对校验码后在本机选择「信任此设备并连接」。'
+          : '首次连接时可在本机信任设备。仅受信设备能无人值守连接管理员桌面。');
+    }
     all('[data-pref]').forEach((x) => {
-      x.closest('label').hidden = !!state.elevated && x.dataset.pref !== 'enabled';
+      x.closest('label').hidden = !!state.elevated && !['enabled', 'unattended'].includes(x.dataset.pref);
       if (!x.disabled) x.checked = state[x.dataset.pref];
     });
   } catch (e) {
@@ -154,7 +160,7 @@ if (token) {
       (x.onchange = async () => {
         const enabled = x.checked;
         if (
-          x.checked &&
+          enabled && !state.elevated &&
           ['power', 'unattended', 'privacy'].includes(x.dataset.pref) &&
           !(await ask(
             '确认更改权限',
@@ -355,15 +361,18 @@ class Link {
     this.files = files;
     this.i = this.j = 0;
     this.out = this.incoming = Promise.resolve();
-    this.cancelDial = dialRelay(currentRelay(), ws => this.open(ws), () => this.fail('无法连接中继，请检查服务器地址和端口'));
+    this.cancelDial = dialRelay(currentRelay(), ws => this.open(ws), reason => this.fail(reason),
+      () => txt('phase', '正在重试中继连接'));
     this.timeout = setTimeout(() => this.fail('连接超时'), 45000);
   }
   open(ws) {
+    txt('phase', '正在验证设备');
     this.ws = ws;
     const joinRelay = async () => {
       const route = await hash(await hash(join(enc.encode('EasyDesk-publish'), this.code)));
       if (ws.readyState !== 1) return;
-      ws.send('join ' + Array.from(route, (x) => x.toString(16).padStart(2, '0')).join(''));
+      this.hostId = Array.from(route, (x) => x.toString(16).padStart(2, '0')).join('');
+      ws.send('join ' + this.hostId);
       this.random = crypto.getRandomValues(new Uint8Array(32));
       ws.send(this.random);
     };
@@ -407,11 +416,12 @@ class Link {
     if (this !== link) return;
     if (!this.rx) {
       if (buffer.byteLength !== 32) throw Error();
+      this.binding = join(new Uint8Array(buffer), this.random);
       const seed = await crypto.subtle.importKey('raw', this.code, 'HKDF', false, ['deriveBits']);
       const keys = await crypto.subtle.deriveBits(
         {
           name: 'HKDF',
-          salt: join(new Uint8Array(buffer), this.random),
+          salt: this.binding,
           hash: 'SHA-256',
           info: enc.encode('EasyDesk/1'),
         },
@@ -472,6 +482,22 @@ class Link {
     switch (m.t) {
       case 'pending':
         txt('phase', '等待被控端同意');
+        if (m.verifyDevice && !this.proofSent && !this.ready) {
+          if (this.files) return this.fail('管理员模式仅开放远程桌面');
+          this.proofSent = true;
+          try {
+            const proof = await deviceProof(this.hostId, this.binding);
+            if (link !== this) return;
+            txt('deviceCheck', '设备校验码  ' + proof.label);
+            show('deviceCheck');
+            this.send(proof.message);
+          } catch {
+            if (link !== this) return;
+            txt('deviceCheck', '无法保存设备身份，本次需在电脑上确认');
+            show('deviceCheck');
+            this.send({ t: 'deviceProof' });
+          }
+        }
         break;
       case 'ready':
         clearTimeout(this.timeout);
@@ -642,7 +668,8 @@ function connect(files) {
     return;
   }
   try {
-    txt('phase', '正在验证设备');
+    show('deviceCheck', false);
+    txt('phase', '正在连接中继');
     show('connecting');
     quality = pref('quality', 'detail');
     link = new Link(devices[selected], files);

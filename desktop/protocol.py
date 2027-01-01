@@ -35,6 +35,7 @@ class Channel:
         if not isinstance(peer, bytes) or len(peer) != 32:
             raise ValueError("handshake")
         salt = mine + peer if host else peer + mine
+        self.binding = salt
         key = HKDF(algorithm=hashes.SHA256(), length=64, salt=salt, info=b"EasyDesk/1").derive(
             secret(code)
         )

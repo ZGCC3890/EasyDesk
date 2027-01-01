@@ -22,23 +22,49 @@ function parseRelay(prefix, port) {
   return { prefix: normalized, port: Number(port) };
 }
 
-function dialRelay({ prefix, port }, opened, failed) {
-  const ws = new WebSocket(prefix + ':' + port + '/easydesk/ws');
-  ws.binaryType = 'arraybuffer';
-  let pending = true;
-  function finish(ok, cancelled = false) {
-    if (!pending) return;
-    pending = false;
-    clearTimeout(timeout);
-    ws.onopen = ws.onclose = null;
-    if (ok) opened(ws);
-    else {
-      ws.close();
-      if (!cancelled) failed();
+function dialRelay({ prefix, port }, opened, failed, retrying) {
+  const url = prefix + (port === 443 ? '' : ':' + port) + '/easydesk/ws';
+  let ws, timer, done = false, attempt = 0;
+  function detach() {
+    clearTimeout(timer);
+    if (ws) ws.onopen = ws.onerror = ws.onclose = null;
+  }
+  function retry(reason) {
+    if (done) return;
+    detach();
+    ws?.close();
+    ws = null;
+    if (attempt < 2) {
+      retrying?.();
+      timer = setTimeout(dial, 350);
+    } else {
+      done = true;
+      failed(reason);
     }
   }
-  const timeout = setTimeout(() => finish(false), 10000);
-  ws.onopen = () => finish(true);
-  ws.onclose = () => finish(false);
-  return () => finish(false, true);
+  function dial() {
+    if (done) return;
+    attempt++;
+    try {
+      ws = new WebSocket(url);
+    } catch {
+      return retry('中继地址不可用，请检查服务器设置');
+    }
+    ws.binaryType = 'arraybuffer';
+    timer = setTimeout(() => retry('连接中继超时，请检查网络和服务器端口'), attempt === 1 ? 4500 : 8500);
+    ws.onerror = ws.onclose = () => retry('无法建立安全的中继连接，请检查服务器地址、端口和证书');
+    ws.onopen = () => {
+      if (done) return;
+      done = true;
+      detach();
+      opened(ws);
+    };
+  }
+  dial();
+  return () => {
+    if (done) return;
+    done = true;
+    detach();
+    ws?.close();
+  };
 }

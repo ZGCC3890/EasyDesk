@@ -16,7 +16,7 @@ import zipfile
 
 from storage import APP_DATA
 
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 REPO = "ZGCC3890/EasyDesk"
 LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 WIN = sys.platform == "win32"
