@@ -1,15 +1,13 @@
-"""Keep the desktop browser outside the elevated EasyDesk process."""
+"""Windows shell integration and local consent prompts."""
 import ctypes
-import os
 import subprocess
-import time
 
 import pythoncom
 from win32com.client import Dispatch, VARIANT
 from win32com.shell import shell, shellcon
 import win32con
-import win32gui
-import win32ts
+
+from windows_dialog import ACCEPT, CANCEL, ONCE, Prompt
 
 
 def _open_browser(executable, arguments):
@@ -38,47 +36,35 @@ def open_as_desktop_user(executable, arguments):
             ole.CoUninitialize()
 
 
-def confirm(title, message):
-    # Elevated actions require a local decision outside the browser. Default to No.
-    answer = win32ts.WTSSendMessage(
-        win32ts.WTS_CURRENT_SERVER_HANDLE, win32ts.ProcessIdToSessionId(os.getpid()),
-        "EasyDesk · " + title, message,
-        win32con.MB_YESNO | win32con.MB_DEFBUTTON2 | win32con.MB_ICONWARNING, 30, True,
-    )
-    return answer == win32con.IDYES
+def confirm(*, active, update=False):
+    if update:
+        dialog = Prompt(
+            "安装应用更新？",
+            "EasyDesk 将以管理员权限安装已下载的更新。\n安装完成后，应用会自动重新启动。",
+            [(CANCEL, "取消"), (ACCEPT, "安装并重启应用")], active=active,
+        )
+    else:
+        dialog = Prompt(
+            "允许本次连接？",
+            "已配对的设备请求控制这台电脑，包括管理员窗口。\n断开连接后，本次授权失效。",
+            [(CANCEL, "拒绝"), (ACCEPT, "仅允许本次")], active=active, request=True,
+        )
+    return dialog.show() == ACCEPT
+
+
+def show_busy():
+    Prompt("正在使用普通权限",
+           "当前连接或更新尚未结束，EasyDesk 会继续运行。\n请在结束后重新以管理员身份启动。",
+           [(CANCEL, "知道了")], timed=False).show()
 
 
 def choose_access(label, active):
     """The trust decision is made on the host, outside the web dashboard."""
-    c = win32con
-    style = c.WS_POPUP | c.WS_CAPTION | c.WS_SYSMENU | c.DS_MODALFRAME | c.DS_CENTER | c.DS_SETFONT
-    text = c.WS_VISIBLE | c.WS_CHILD
-    button = text | c.WS_TABSTOP
-    dialog = [
-        ["EasyDesk · 管理员桌面", (0, 0, 309, 132), style, c.WS_EX_TOPMOST, (10, "Microsoft YaHei UI")],
-        ["Static", "请核对控制端的设备校验码     " + label, -1, (12, 10, 285, 18), text],
-        ["Static", "信任后，这台设备可在电脑解锁时连接并控制管理员窗口，无需再次确认。关闭「无人值守」即可撤销授权。", -1,
-         (12, 33, 285, 41), text],
-        ["Static", "校验码不一致或并非本人操作时，请拒绝。", -1, (12, 77, 285, 16), text],
-        ["Button", "拒绝", c.IDCANCEL, (12, 99, 60, 22), button | c.BS_DEFPUSHBUTTON],
-        ["Button", "仅允许本次", c.IDOK, (80, 99, 84, 22), button],
-        ["Button", "信任此设备并连接", c.IDYES, (172, 99, 125, 22), button],
-    ]
-    deadline = time.monotonic() + 30
-
-    def handle(hwnd, msg, wparam, lparam):
-        if msg == c.WM_INITDIALOG:
-            if not ctypes.windll.user32.SetTimer(ctypes.c_void_p(hwnd), 1, 300, None):
-                win32gui.EndDialog(hwnd, c.IDCANCEL)
-            return True
-        if msg == c.WM_COMMAND:
-            result = wparam & 0xffff
-        elif msg == c.WM_CLOSE or (msg == c.WM_TIMER and (time.monotonic() >= deadline or not active())):
-            result = c.IDCANCEL
-        else:
-            return False
-        win32gui.EndDialog(hwnd, result)
-        return True
-
-    answer = win32gui.DialogBoxIndirect(0, dialog, 0, handle)
-    return {c.IDYES: "trust", c.IDOK: "once"}.get(answer, "deny")
+    answer = Prompt(
+        "允许这台设备连接？",
+        "信任后，这台设备可在电脑解锁时直接控制管理员窗口。\n"
+        "关闭「无人值守」即可撤销授权。校验码不符时请拒绝。",
+        [(CANCEL, "拒绝"), (ONCE, "仅允许本次"), (ACCEPT, "信任此设备并连接")],
+        code=label, active=active, request=True,
+    ).show()
+    return {ACCEPT: "trust", ONCE: "once"}.get(answer, "deny")

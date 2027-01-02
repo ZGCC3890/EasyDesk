@@ -150,9 +150,9 @@ def existing_instance(elevated, background):
                         time.sleep(0.1)
                     raise SystemExit("等待原实例退出超时，请稍后重试")
             if not background:
-                from tkinter import messagebox
+                from windows_ui import show_busy
 
-                messagebox.showinfo("EasyDesk", "正在连接或更新，已保留普通权限。请结束后再以管理员身份启动。")
+                show_busy()
         if not background:
             launch(origin + "/#" + key, elevated=elevated)
         return True

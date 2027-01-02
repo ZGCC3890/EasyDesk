@@ -101,7 +101,7 @@ class Host:
                     update = self.updates.control("status")
                     if update["phase"] != "ready":
                         return update
-                    if not unlocked() or not confirm("安装更新", "允许 EasyDesk 以管理员权限安装已下载的更新并重启吗？"):
+                    if not unlocked() or not confirm(update=True, active=unlocked):
                         raise ValueError("已取消安装更新")
                 result = self.updates.control(action)
                 if action == "install" and result["phase"] == "installing" and WIN:
@@ -219,15 +219,16 @@ class Host:
         except TimeoutError:
             # Older controllers only know the per-connection confirmation.
             device = None
-        if generation != self.generation or ch.ws.state.name != "OPEN" or not unlocked():
+
+        def active():
+            return (generation == self.generation and ch.ws.state.name == "OPEN"
+                    and not self.stop.is_set() and unlocked())
+
+        if not active():
             return False
         if device and device == self.access.public:
             return True
         if device and not self.access.public:
-            def active():
-                return (generation == self.generation and ch.ws.state.name == "OPEN"
-                        and not self.stop.is_set() and unlocked())
-
             decision = choose_access(fingerprint(device), active)
             if decision != "trust":
                 return decision == "once" and active()
@@ -240,8 +241,7 @@ class Host:
                     ch.send({"t": "error", "message": "Windows 未能保存设备授权，请在本机检查权限"})
                     return False
             return True
-        message = "已配对设备请求控制此电脑，包括管理员窗口。是否仅允许本次远程桌面连接？"
-        return confirm("连接请求", message)
+        return confirm(active=active)
 
     def serve(self, ch, generation, turn=None):
         if ch.message(7) != {"t": "hello"}:

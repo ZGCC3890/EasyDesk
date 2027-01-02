@@ -81,7 +81,8 @@
               <button id="stop" class="danger" hidden>断开来访连接</button>
             </div>
             <div class="row" id="request" hidden>
-              <b>已配对设备请求连接</b><span class="spacer"></span><button id="deny">拒绝</button>
+              <b class="row" data-i="shield">已配对设备请求连接</b><span class="spacer"></span>
+              <button class="danger" id="deny">拒绝</button>
               <button class="primary" id="accept">允许</button>
             </div>
             <div class="row" id="codeLine">
@@ -139,7 +140,7 @@
       <p id="settingsError" role="alert" hidden></p>
     </dialog>
     <dialog id="updatePanel" aria-labelledby="updateTitle">
-      <div class="row updateHead">
+        <div class="row dialogHead">
         <img src="logo.svg" alt="" width="46" height="46" />
         <div><small>EasyDesk · 正式版</small><h2 id="updateTitle">检查更新</h2></div>
         <span class="spacer"></span>
@@ -161,10 +162,17 @@
       </div>
     </dialog>
     <div id="connecting" hidden>
-      <div class="card">
-        <div class="spinner"><img src="logo.svg" width="40" height="40" alt="" /></div>
-        <h2 id="phase">连接中</h2>
-        <p id="deviceCheck" hidden></p>
+      <div class="card" role="dialog" aria-labelledby="phase">
+        <div class="row dialogHead">
+          <img src="logo.svg" width="46" height="46" alt="" />
+          <div><small>EasyDesk</small><h2 id="phase" role="status">连接中</h2></div>
+          <span class="spacer"></span><span class="spinner" aria-hidden="true"></span>
+        </div>
+        <div id="deviceCheck" aria-live="polite" hidden>
+          <span>请核对两端的设备校验码</span>
+          <strong id="deviceCheckCode"></strong>
+        </div>
+        <p id="deviceCheckError" role="status" hidden>无法保存设备身份，本次需在电脑上确认。</p>
         <button id="cancelConnect">取消</button>
       </div>
     </div>
@@ -273,13 +281,15 @@
     </section>
     <dialog id="question" aria-labelledby="questionTitle" aria-describedby="questionText">
       <form method="dialog">
-        <div id="questionIcon" data-i="screen"></div>
-        <h2 id="questionTitle"></h2>
+        <div class="row dialogHead">
+          <img src="logo.svg" width="46" height="46" alt="" />
+          <div><small>EasyDesk</small><h2 id="questionTitle"></h2></div>
+        </div>
         <p id="questionText"></p>
         <input id="questionField" aria-labelledby="questionTitle" autocomplete="off" hidden />
         <div class="row">
-          <button type="button" id="dismiss">取消</button
-          ><button class="primary" id="decide" value="yes">确认</button>
+            <button type="button" id="dismiss">取消</button>
+            <button class="primary" id="decide" value="yes">确认</button>
         </div>
       </form>
     </dialog>

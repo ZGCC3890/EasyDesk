@@ -259,8 +259,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)); }
                 catch (android.content.ActivityNotFoundException e) {
-                    android.widget.Toast.makeText(MainActivity.this, "请在系统设置中搜索管理输入法",
-                            android.widget.Toast.LENGTH_LONG).show();
+                    js("toast('请在系统设置中搜索管理输入法')");
                 }
             });
         }
@@ -269,8 +268,7 @@ public final class MainActivity extends Activity {
                 try {
                     startActivity(new Intent(android.provider.Settings.ACTION_HARD_KEYBOARD_SETTINGS));
                 } catch (android.content.ActivityNotFoundException unavailable) {
-                    android.widget.Toast.makeText(MainActivity.this, "请在系统设置中搜索实体键盘布局",
-                            android.widget.Toast.LENGTH_LONG).show();
+                    js("toast('请在系统设置中搜索实体键盘布局')");
                 }
             });
         }
@@ -278,8 +276,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> {
                 try { startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
                 catch (android.content.ActivityNotFoundException unavailable) {
-                    android.widget.Toast.makeText(MainActivity.this, "请在系统设置中搜索无障碍",
-                            android.widget.Toast.LENGTH_LONG).show();
+                    js("toast('请在系统设置中搜索无障碍')");
                 }
             });
         }

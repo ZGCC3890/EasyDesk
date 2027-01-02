@@ -1,43 +1,28 @@
 #question {
-  width: min(396px, 92%);
-  padding: 26px;
-  border: none;
-  border-radius: var(--radius);
+  width: min(448px, 92vw);
+  padding: clamp(18px, 5vw, 24px);
 }
-#question h2 {
-  font-size: 21px;
-  letter-spacing: -0.5px;
+#question form {
+  display: grid;
+  gap: 20px;
 }
 #question p {
-  color: #485f82;
+  margin: 0;
+  color: var(--body);
   line-height: 1.7;
   font-size: 14px;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
-#questionIcon {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: var(--tint);
-  color: var(--accent);
-  margin-bottom: 15px;
-}
-#questionIcon svg {
-  width: 25px;
-  height: 25px;
-}
-#question .row {
-  margin-top: 22px;
-  justify-content: end;
+#question p:empty { display: none; }
+#question form > .row:last-child {
   gap: 12px;
 }
 #question button {
   flex: 1;
   min-height: 44px;
 }
+#question .primary { flex: 1.5; }
 
 #questionField {
   width: 100%;

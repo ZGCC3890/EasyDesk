@@ -101,6 +101,9 @@ function ask(title, description, action, initial = null) {
 on('dismiss', () => question.close('cancel'));
 let timer;
 function toast(s) {
+  // A modal dialog renders above the page, including the normal toast layer.
+  const dialog = document.querySelector('dialog[open]:focus-within') || document.querySelector('dialog[open]');
+  (dialog || document.body).append($('toast'));
   txt('toast', s);
   show('toast');
   clearTimeout(timer);
@@ -488,13 +491,12 @@ class Link {
           try {
             const proof = await deviceProof(this.hostId, this.binding);
             if (link !== this) return;
-            txt('deviceCheck', '设备校验码  ' + proof.label);
+            txt('deviceCheckCode', proof.label);
             show('deviceCheck');
             this.send(proof.message);
           } catch {
             if (link !== this) return;
-            txt('deviceCheck', '无法保存设备身份，本次需在电脑上确认');
-            show('deviceCheck');
+            show('deviceCheckError');
             this.send({ t: 'deviceProof' });
           }
         }
@@ -669,6 +671,7 @@ function connect(files) {
   }
   try {
     show('deviceCheck', false);
+    show('deviceCheckError', false);
     txt('phase', '正在连接中继');
     show('connecting');
     quality = pref('quality', 'detail');

@@ -84,7 +84,14 @@ h1 { font-size:clamp(31px,3.25vw,48px); line-height:1.24; font-weight:650; lette
 #state::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
 #state.online { background:var(--tint); color:var(--deep); }
 #state.online::before { background:var(--accent); box-shadow:0 0 0 3px #dce7ff; }
-#request { margin-top:16px; padding:12px; background:#fff6dc; border-radius:12px; flex-wrap:wrap; }
+#request { margin-top:16px; padding:12px 14px; background:var(--tint); border-radius:12px; flex-wrap:wrap; }
+#request b { font-size:14px; font-weight:600; gap:8px; }
+#request b svg { color:var(--accent); }
+@media(max-width:560px) {
+  #request b { width:100%; }
+  #request .spacer { display:none; }
+  #request button { flex:1; }
+}
 #codeLine { border-radius:12px; background:var(--paper); margin:22px 0 12px; padding:9px 12px 9px 18px; gap:6px; flex-wrap:wrap; }
 .plainIcon { gap:10px; color:var(--body); font-size:14px; white-space:nowrap; }
 #code { padding-left:16px; margin-left:12px; border-left:1px solid #dce2ed; flex:1; font-size:16px; color:#233457; letter-spacing:1px; }
@@ -138,9 +145,6 @@ h1 { font-size:clamp(31px,3.25vw,48px); line-height:1.24; font-weight:650; lette
 #checkUpdates.on { background:var(--pressed); }
 #updatePanel { width:min(448px,92vw); padding:24px; }
 #updatePanel[open] { display:flex; flex-direction:column; gap:16px; }
-.updateHead { gap:13px; }
-.updateHead small { font-size:12px; }
-.updateHead h2 { font-size:21px; letter-spacing:.01em; }
 #updateClose { align-self:flex-start; background:transparent; color:var(--muted); margin:-6px -8px 0 0; }
 #updateClose:hover { background:var(--paper); }
 #updateMeta { font-size:13px; color:var(--muted); gap:8px; }
